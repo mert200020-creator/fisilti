@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Fısıltı — Uykuda Telkin</title>
+<meta name="description" content="Kendi sesinle telkin kaydet, uyurken döngüde çal.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0B0F1A">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fısıltı">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0F1A;
+    --panel:#141B2E;
+    --panel-alt:#1B2440;
+    --line:#252F4A;
+    --gold:#E8C171;
+    --lavender:#8B85C7;
+    --text:#EDEFF7;
+    --muted:#8891AA;
+    --danger:#D97C7C;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(60% 50% at 50% -10%, rgba(139,133,199,0.16), transparent 60%),
+      radial-gradient(80% 60% at 90% 110%, rgba(232,193,113,0.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Manrope', sans-serif;
+    display:flex;
+    align-items:flex-start;
+    justify-content:center;
+    padding:40px 16px 80px;
+  }
+  .app{ width:100%; max-width:460px; }
+
+  header{ text-align:center; margin-bottom:32px; }
+  .eyebrow{
+    font-size:11px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--lavender); margin-bottom:10px; font-weight:600;
+  }
+  h1{
+    font-family:'Fraunces', serif; font-weight:500; font-size:34px;
+    margin:0 0 8px; letter-spacing:.01em;
+  }
+  header p{ color:var(--muted); font-size:14.5px; line-height:1.55; margin:0 auto; max-width:340px; }
+
+  .card{
+    background:linear-gradient(180deg, var(--panel), var(--panel-alt));
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:28px 22px;
+    margin-bottom:18px;
+  }
+
+  /* --- Signature halo recorder --- */
+  .halo-wrap{ display:flex; flex-direction:column; align-items:center; padding:8px 0 6px; }
+  .halo{
+    position:relative; width:148px; height:148px;
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:18px;
+  }
+  .halo::before, .halo::after{
+    content:''; position:absolute; inset:0; border-radius:50%;
+    border:1px solid rgba(232,193,113,0.35);
+  }
+  .halo::before{ animation:breathe 4.5s ease-in-out infinite; }
+  .halo::after{ inset:14px; border-color:rgba(139,133,199,0.35); animation:breathe 4.5s ease-in-out infinite .4s; }
+  .halo.is-live::before, .halo.is-live::after{ animation-duration:1.6s; border-color:rgba(217,124,124,0.55); }
+  @keyframes breathe{
+    0%,100%{ transform:scale(1); opacity:.55; }
+    50%{ transform:scale(1.14); opacity:1; }
+  }
+  .mic-btn{
+    position:relative; z-index:2;
+    width:92px; height:92px; border-radius:50%;
+    border:none; cursor:pointer;
+    background:radial-gradient(circle at 35% 30%, #FFE9B8, var(--gold) 65%);
+    box-shadow:0 8px 24px rgba(232,193,113,0.25);
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .mic-btn:active{ transform:scale(.96); }
+  .mic-btn.recording{
+    background:radial-gradient(circle at 35% 30%, #F5B3B3, var(--danger) 65%);
+    box-shadow:0 8px 28px rgba(217,124,124,0.35);
+  }
+  .mic-btn svg{ width:30px; height:30px; }
+  .rec-status{ font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+  .rec-status.live{ color:var(--danger); font-weight:600; }
+  .rec-name-input{
+    margin-top:14px; width:100%; max-width:260px;
+    background:transparent; border:1px solid var(--line); color:var(--text);
+    border-radius:10px; padding:9px 12px; font-family:'Manrope'; font-size:13.5px;
+    text-align:center; outline:none;
+  }
+  .rec-name-input:focus{ border-color:var(--lavender); }
+  .retry-btn{
+    margin-top:12px; padding:9px 16px; border-radius:10px; border:1px solid var(--danger);
+    background:transparent; color:var(--danger); font-family:'Manrope'; font-weight:700; font-size:12.5px; cursor:pointer;
+  }
+  .wake-badge{
+    display:inline-flex; align-items:center; gap:6px; margin-top:10px;
+    font-size:11.5px; color:var(--muted);
+  }
+  .wake-badge svg{ width:13px; height:13px; }
+  .wake-badge.on{ color:var(--gold); }
+
+  /* --- Reading script box --- */
+  .script-box{
+    margin-top:16px; width:100%; text-align:left;
+    background:rgba(139,133,199,0.08); border:1px solid var(--line);
+    border-radius:14px; padding:14px 16px;
+  }
+  .script-label{ font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--lavender); font-weight:700; margin-bottom:6px; }
+  .script-text{ font-family:'Fraunces', serif; font-size:16.5px; line-height:1.5; color:var(--text); }
+
+  /* --- Suggested affirmations --- */
+  .cat-tabs{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px; }
+  .cat-tab{
+    padding:7px 12px; border-radius:20px; border:1px solid var(--line);
+    background:transparent; color:var(--muted); font-family:'Manrope'; font-size:12.5px;
+    font-weight:600; cursor:pointer;
+  }
+  .cat-tab.active{ background:var(--gold); border-color:var(--gold); color:#1A1300; }
+  .suggest-list{ display:flex; flex-direction:column; gap:8px; }
+  .suggest-item{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:11px 13px; border-radius:12px; border:1px solid var(--line);
+    background:rgba(255,255,255,0.02); cursor:pointer; text-align:left;
+  }
+  .suggest-item:hover{ border-color:var(--lavender); }
+  .suggest-item p{ margin:0; font-size:13.5px; line-height:1.5; color:var(--text); }
+  .suggest-item svg{ flex:0 0 auto; width:15px; height:15px; color:var(--muted); }
+
+  /* --- Section headers --- */
+  .section-title{
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--muted); font-weight:700; margin:0 0 14px;
+  }
+
+  /* --- Recordings list --- */
+  .empty{ color:var(--muted); font-size:13.5px; text-align:center; padding:18px 8px; line-height:1.6; }
+  .rec-item{
+    display:flex; align-items:center; gap:12px;
+    padding:12px; border-radius:14px; border:1px solid var(--line);
+    background:rgba(255,255,255,0.02);
+    margin-bottom:10px;
+  }
+  .rec-item.selected{ border-color:var(--gold); background:rgba(232,193,113,0.06); }
+  .rec-check{
+    flex:0 0 auto; width:20px; height:20px; border-radius:6px; border:1.5px solid var(--line);
+    display:flex; align-items:center; justify-content:center; color:#1A1300;
+  }
+  .rec-item.selected .rec-check{ background:var(--gold); border-color:var(--gold); }
+  .rec-check svg{ width:12px; height:12px; opacity:0; }
+  .rec-item.selected .rec-check svg{ opacity:1; }
+  .rec-order{
+    flex:0 0 auto; min-width:18px; text-align:center; font-size:11px; font-weight:700;
+    color:var(--bg); background:var(--gold); border-radius:6px; padding:2px 5px;
+  }
+  .rec-play{
+    flex:0 0 auto; width:38px; height:38px; border-radius:50%; border:1px solid var(--line);
+    background:var(--panel-alt); color:var(--text); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .rec-info{ flex:1 1 auto; min-width:0; }
+  .rec-name{ font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rec-meta{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .rec-actions{ display:flex; gap:6px; flex:0 0 auto; }
+  .icon-btn{
+    width:32px; height:32px; border-radius:9px; border:1px solid var(--line);
+    background:transparent; color:var(--muted); cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .icon-btn:hover{ color:var(--text); border-color:var(--lavender); }
+  .icon-btn.danger:hover{ color:var(--danger); border-color:var(--danger); }
+  .icon-btn svg{ width:16px; height:16px; }
+
+  /* --- Loop / sleep player --- */
+  .loop-current{ font-size:14px; margin-bottom:16px; color:var(--muted); }
+  .loop-current b{ color:var(--text); font-weight:600; }
+  .row{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+  .row label{ font-size:13px; color:var(--muted); }
+  select, .volume-row input[type=range]{
+    accent-color: var(--gold);
+  }
+  select{
+    background:var(--panel-alt); color:var(--text); border:1px solid var(--line);
+    border-radius:9px; padding:7px 10px; font-family:'Manrope'; font-size:13px;
+  }
+  .volume-row{ display:flex; align-items:center; gap:10px; }
+  .volume-row input[type=range]{ width:120px; }
+
+  .loop-btn{
+    width:100%; padding:14px; border-radius:14px; border:none; cursor:pointer;
+    font-family:'Manrope'; font-weight:700; font-size:14.5px; letter-spacing:.01em;
+    background:linear-gradient(135deg, var(--gold), #D9A94E); color:#1A1300;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .loop-btn.playing{ background:linear-gradient(135deg, var(--lavender), #6A63A8); color:#fff; }
+  .loop-btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  /* --- Edit modal --- */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(5,7,14,0.72); backdrop-filter:blur(2px);
+    display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal-overlay[hidden]{ display:none; }
+  .modal-card{
+    width:100%; max-width:420px; max-height:88vh; overflow-y:auto;
+    background:linear-gradient(180deg, var(--panel), var(--panel-alt));
+    border:1px solid var(--line); border-radius:20px; padding:24px 20px;
+  }
+  .modal-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .modal-title{ font-family:'Fraunces', serif; font-size:19px; font-weight:500; }
+  .modal-close{
+    width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:transparent;
+    color:var(--muted); font-size:18px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+  }
+  .modal-close:hover{ color:var(--text); border-color:var(--lavender); }
+  .modal-card .rec-name-input{ margin:0 0 20px; max-width:none; text-align:left; }
+
+  .trim-section-label{ font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:700; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+  .trim-reset-btn{ background:none; border:none; color:var(--lavender); font-size:11.5px; font-weight:700; cursor:pointer; padding:0; text-transform:none; letter-spacing:0; }
+
+  .trim-waveform-box{ position:relative; height:72px; border-radius:10px; overflow:hidden; background:rgba(255,255,255,0.03); margin-bottom:2px; }
+  .trim-waveform-box canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .trim-mask{ position:absolute; top:0; bottom:0; background:rgba(11,15,26,0.72); pointer-events:none; }
+  .trim-mask-left{ left:0; width:0%; }
+  .trim-mask-right{ right:0; width:0%; }
+
+  .dual-range{ position:relative; height:26px; margin-bottom:8px; }
+  .dual-range::before{ content:''; position:absolute; left:0; right:0; top:50%; height:3px; margin-top:-1.5px; background:var(--line); border-radius:2px; }
+  .dual-range input[type=range]{
+    position:absolute; left:0; top:0; width:100%; height:26px; margin:0;
+    -webkit-appearance:none; appearance:none; background:transparent; pointer-events:none;
+  }
+  .dual-range input[type=range]::-webkit-slider-runnable-track{ background:transparent; height:3px; }
+  .dual-range input[type=range]::-moz-range-track{ background:transparent; height:3px; border:none; }
+  .dual-range input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; pointer-events:auto;
+    width:18px; height:18px; border-radius:50%; background:var(--gold); border:2px solid #1A1300;
+    margin-top:-7.5px; cursor:pointer;
+  }
+  .dual-range input[type=range]::-moz-range-thumb{
+    pointer-events:auto; width:18px; height:18px; border-radius:50%; background:var(--gold); border:2px solid #1A1300; cursor:pointer;
+  }
+
+  .trim-labels-row{ display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); margin-bottom:18px; }
+  .trim-labels-row b{ color:var(--text); font-variant-numeric:tabular-nums; font-weight:600; }
+
+  .trim-preview-row{ display:flex; align-items:center; gap:10px; }
+  .trim-preview-btn{
+    flex:0 0 auto; display:flex; align-items:center; gap:7px; padding:9px 14px; border-radius:10px;
+    border:1px solid var(--line); background:transparent; color:var(--text); font-family:'Manrope'; font-weight:600; font-size:13px; cursor:pointer;
+  }
+  .trim-preview-btn:hover{ border-color:var(--lavender); }
+  .trim-preview-btn svg{ width:13px; height:13px; }
+  .trim-duration-label{ font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
+
+  .modal-actions{ display:flex; gap:10px; margin-top:22px; }
+  .modal-btn{ flex:1; padding:13px; border-radius:12px; border:none; font-family:'Manrope'; font-weight:700; font-size:14px; cursor:pointer; }
+  .modal-btn.secondary{ background:transparent; border:1px solid var(--line); color:var(--muted); }
+  .modal-btn.secondary:hover{ color:var(--text); border-color:var(--lavender); }
+  .modal-btn.primary{ background:linear-gradient(135deg, var(--gold), #D9A94E); color:#1A1300; }
+  .modal-btn.primary:disabled{ opacity:.5; cursor:not-allowed; }
+  .modal-status{ text-align:center; font-size:12.5px; color:var(--lavender); margin-top:14px; min-height:16px; }
+
+  footer{ text-align:center; color:var(--muted); font-size:12px; line-height:1.7; margin-top:26px; padding:0 10px; }
+  footer strong{ color:var(--text); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="eyebrow">Fısıltı</div>
+    <h1>Kendi sesin,<br>gece boyu tekrar etsin</h1>
+    <p>Telkinini kendi sesinle kaydet, uyurken arka planda döngüde çal. Cihazını uyanık/şarjda tutman sesin kesilmemesi için önerilir.</p>
+  </header>
+
+  <!-- Recorder -->
+  <div class="card">
+    <div class="section-title">Kayıt</div>
+    <div class="halo-wrap">
+      <div class="halo" id="halo">
+        <button class="mic-btn" id="micBtn" aria-label="Kaydı başlat">
+          <svg id="micIcon" viewBox="0 0 24 24" fill="none" stroke="#1A1300" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+      </div>
+      <div class="rec-status" id="recStatus">Kayda başlamak için dokun</div>
+      <button class="retry-btn" id="retryBtn" hidden>İzni tekrar dene</button>
+      <input class="rec-name-input" id="recName" type="text" placeholder="Telkin adı (ör. Öz güven)" maxlength="40">
+      <div class="script-box" id="scriptBox" hidden>
+        <div class="script-label">Okuma metni</div>
+        <div class="script-text" id="scriptText"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Suggested affirmations -->
+  <div class="card">
+    <div class="section-title">Önerilen Telkinler</div>
+    <div class="cat-tabs" id="catTabs"></div>
+    <div class="suggest-list" id="suggestList"></div>
+    <div class="rec-meta" style="margin-top:12px;">Birine dokun, metin kayıt kartının altında belirir — okurken kaydet.</div>
+  </div>
+
+  <!-- Recordings list -->
+  <div class="card">
+    <div class="section-title">Kayıtların</div>
+    <div id="listWrap">
+      <div class="empty">Henüz kayıt yok. Yukarıdan ilk telkinini kaydet.</div>
+    </div>
+  </div>
+
+  <!-- Loop / sleep player -->
+  <div class="card">
+    <div class="section-title">Uyku Döngüsü</div>
+    <div class="loop-current" id="loopCurrent">Döngüye almak için bir veya birkaç kayıt seç — sırayla çalıp baştan tekrar eder.</div>
+
+    <div class="row">
+      <label for="sleepTimer">Uyku zamanlayıcısı</label>
+      <select id="sleepTimer">
+        <option value="0">Sınırsız</option>
+        <option value="15">15 dakika</option>
+        <option value="30" selected>30 dakika</option>
+        <option value="45">45 dakika</option>
+        <option value="60">60 dakika</option>
+        <option value="90">90 dakika</option>
+        <option value="120">2 saat</option>
+        <option value="180">3 saat</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label for="gapSelect">Tekrarlar arası boşluk</label>
+      <select id="gapSelect">
+        <option value="0">Yok</option>
+        <option value="2" selected>2 saniye</option>
+        <option value="5">5 saniye</option>
+        <option value="10">10 saniye</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label for="volume">Ses düzeyi</label>
+      <div class="volume-row">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="var(--muted)"><path d="M3 9v6h4l5 5V4L7 9H3z"/></svg>
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.6">
+      </div>
+    </div>
+
+    <button class="loop-btn" id="loopBtn" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      <span id="loopBtnText">Döngüyü başlat</span>
+    </button>
+    <div class="rec-meta" id="timerLeft" style="text-align:center; margin-top:10px;"></div>
+    <div class="wake-badge" id="wakeBadge" style="justify-content:center; width:100%;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      <span id="wakeBadgeText">Ekran açıkken kesintisiz çalar</span>
+    </div>
+  </div>
+
+  <footer>
+    Kayıtların artık cihazında kalıcı olarak saklanıyor — sayfayı kapatıp açsan da, telefonu yeniden başlatsan da kayıtların yerinde duruyor. Sadece tarayıcı verilerini elle temizlersen silinir.<br><br>
+    En kesintisiz gece deneyimi için: <strong>tek bir kayıt seç</strong> ve boşluğu <strong>"Yok"</strong> bırak — bu modda ses tarayıcının kendi döngüsüyle çalar ve ekran kilitliyken en dayanıklı seçenektir. Birden fazla kayıt sırayla çalıyorsa, ekranı karartıp kilitlemeden bırakmak en güvenlisi.
+  </footer>
+</div>
+
+<!-- Edit / trim modal -->
+<div class="modal-overlay" id="editOverlay" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="modal-title">Kaydı Düzenle</div>
+      <button class="modal-close" id="editCloseBtn" aria-label="Kapat">✕</button>
+    </div>
+
+    <input class="rec-name-input" id="editNameInput" type="text" maxlength="40" placeholder="Telkin adı">
+
+    <div class="trim-section-label">
+      <span>Kırp</span>
+      <button class="trim-reset-btn" id="trimResetBtn">Sıfırla</button>
+    </div>
+
+    <div class="trim-waveform-box">
+      <canvas id="waveCanvas"></canvas>
+      <div class="trim-mask trim-mask-left" id="maskLeft"></div>
+      <div class="trim-mask trim-mask-right" id="maskRight"></div>
+    </div>
+    <div class="dual-range">
+      <input type="range" id="trimStartSlider" min="0" max="1000" step="1" value="0">
+      <input type="range" id="trimEndSlider" min="0" max="1000" step="1" value="1000">
+    </div>
+    <div class="trim-labels-row">
+      <span>Başlangıç: <b id="trimStartLabel">00:00</b></span>
+      <span>Bitiş: <b id="trimEndLabel">00:00</b></span>
+    </div>
+
+    <div class="trim-preview-row">
+      <button class="trim-preview-btn" id="trimPreviewBtn">
+        <svg id="trimPreviewIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="trimPreviewLabel">Kırpılmışı dinle</span>
+      </button>
+      <span class="trim-duration-label" id="trimDurationLabel"></span>
+    </div>
+
+    <div class="modal-actions">
+      <button class="modal-btn secondary" id="editCancelBtn">Vazgeç</button>
+      <button class="modal-btn primary" id="editSaveBtn">Kaydet</button>
+    </div>
+    <div class="modal-status" id="editStatus"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const halo = document.getElementById('halo');
+  const micBtn = document.getElementById('micBtn');
+  const micIcon = document.getElementById('micIcon');
+  const recStatus = document.getElementById('recStatus');
+  const recNameInput = document.getElementById('recName');
+  const listWrap = document.getElementById('listWrap');
+  const loopBtn = document.getElementById('loopBtn');
+  const loopBtnText = document.getElementById('loopBtnText');
+  const loopCurrent = document.getElementById('loopCurrent');
+  const volumeSlider = document.getElementById('volume');
+  const sleepTimerSelect = document.getElementById('sleepTimer');
+  const gapSelect = document.getElementById('gapSelect');
+  const timerLeftEl = document.getElementById('timerLeft');
+
+  let mediaRecorder = null;
+  let chunks = [];
+  let stream = null;
+  let recordings = []; // {id, name, blob, url, duration}
+  let selectedIds = new Set();
+  let playlist = [];
+  let playlistIndex = 0;
+  let recStartTime = 0;
+  let recTimerInterval = null;
+
+  // Tek paylaşılan önizleme sesi: satır önizlemesi ve kırpma önizlemesi bunu kullanır,
+  // böylece art arda tıklanınca sesler üst üste binmez — en fazla bir önizleme çalar.
+  const sharedAudio = new Audio();
+  let rowPreviewId = null;
+  let trimPlaying = false;
+  let trimTimeUpdateHandler = null;
+
+  // Düzenleme modalı referansları
+  const editOverlay = document.getElementById('editOverlay');
+  const editNameInput = document.getElementById('editNameInput');
+  const editCloseBtn = document.getElementById('editCloseBtn');
+  const editCancelBtn = document.getElementById('editCancelBtn');
+  const editSaveBtn = document.getElementById('editSaveBtn');
+  const editStatus = document.getElementById('editStatus');
+  const trimResetBtn = document.getElementById('trimResetBtn');
+  const waveCanvas = document.getElementById('waveCanvas');
+  const maskLeft = document.getElementById('maskLeft');
+  const maskRight = document.getElementById('maskRight');
+  const trimStartSlider = document.getElementById('trimStartSlider');
+  const trimEndSlider = document.getElementById('trimEndSlider');
+  const trimStartLabel = document.getElementById('trimStartLabel');
+  const trimEndLabel = document.getElementById('trimEndLabel');
+  const trimDurationLabel = document.getElementById('trimDurationLabel');
+  const trimPreviewBtn = document.getElementById('trimPreviewBtn');
+  const trimPreviewIcon = document.getElementById('trimPreviewIcon');
+  const trimPreviewLabel = document.getElementById('trimPreviewLabel');
+
+  let currentEditRec = null;
+  let currentEditBuffer = null;
+  let currentEditDuration = 0;
+
+  const retryBtn = document.getElementById('retryBtn');
+  const wakeBadge = document.getElementById('wakeBadge');
+  const wakeBadgeText = document.getElementById('wakeBadgeText');
+  let wakeLock = null;
+
+  const scriptBox = document.getElementById('scriptBox');
+  const scriptText = document.getElementById('scriptText');
+  const catTabs = document.getElementById('catTabs');
+  const suggestList = document.getElementById('suggestList');
+
+  const affirmationCategories = {
+    'Öz güven': [
+      'Kendime güveniyorum, kararlarıma güveniyorum.',
+      'Değerliyim, tam olarak olduğum gibi yeterliyim.',
+      'Zorluklarla baş edebilecek gücüm var.',
+      'Sesim duyulmaya değer, fikirlerim önemli.',
+      'Kendimi olduğum gibi kabul ediyorum.',
+      'Hatalarım beni tanımlamaz, ben büyümeye devam ediyorum.',
+      'Güçlüyüm, cesaretliyim, kararlıyım.',
+      'Başkalarının onayına ihtiyacım yok, kendi onayım yeterli.',
+      'Ne hissedersem hissedeyim, içimde sağlam bir yer var.',
+      'Karşılaştığım her durumda kendime güveniyorum.'
+    ],
+    'Huzur / Uyku': [
+      'Şimdi güvendeyim, bedenim gevşiyor ve derin bir uykuya dalıyor.',
+      'Zihnim sakinleşiyor, bugünü bırakıyorum, huzurla uyuyorum.',
+      'Her nefeste daha çok rahatlıyorum.',
+      'Uyanınca dinlenmiş, dingin ve enerjik hissedeceğim.',
+      'Bedenimin her noktası gevşiyor, ağırlaşıyor, dinleniyor.',
+      'Düşüncelerim yavaşlıyor, zihnim boşalıyor.',
+      'Bu gece derin, kesintisiz ve iyileştirici bir uyku uyuyorum.',
+      'Güvendeyim, huzurluyum, buradayım.',
+      'Gün bitti, bırakıyorum; şimdi dinlenme zamanı.',
+      'Bedenim ve zihnim uyum içinde, sakin sakin uykuya geçiyorum.'
+    ],
+    'Başarı / Odak': [
+      'Hedeflerime doğru istikrarla ilerliyorum.',
+      'Disiplinliyim, başladığım işi bitiririm.',
+      'Her gün biraz daha gelişiyorum.',
+      'Odaklanmak benim için doğal ve kolay.',
+      'Zamanımı bilinçli ve verimli kullanıyorum.',
+      'Zorluklar beni durdurmaz, yolumu değiştirir.',
+      'Küçük adımlar büyük sonuçlar getirir, ben bu adımları atıyorum.',
+      'Erteleme yerine harekete geçmeyi seçiyorum.',
+      'Başarı benim doğal alışkanlığım haline geliyor.',
+      'Net hedeflerim var ve onlara doğru kararlılıkla yürüyorum.'
+    ],
+    'Sağlık': [
+      'Bedenim kendini onarıyor, güçleniyor, iyileşiyor.',
+      'Sağlıklı seçimler yapmak benim için kolay.',
+      'Enerjim ve canlılığım her gün artıyor.',
+      'Bedenimi dinliyorum ve ona iyi bakıyorum.',
+      'Her gün biraz daha güçleniyorum, biraz daha iyileşiyorum.',
+      'Bedenime minnettarım, ona saygı gösteriyorum.',
+      'Uyku, beslenme ve hareket konusunda kendime iyi bakıyorum.',
+      'Sağlığım benim önceliğim ve bunun için sorumluluk alıyorum.'
+    ],
+    'Sevgi / İlişkiler': [
+      'Kendimi olduğum gibi seviyor ve kabul ediyorum.',
+      'Sevgiye ve saygıya değerim.',
+      'İlişkilerimde açık, sıcak ve dürüstüm.',
+      'Kendime karşı sabırlı ve şefkatliyim.',
+      'İnsanlarla kurduğum bağlar beni besliyor.',
+      'Sevgiyi vermeyi ve almayı hak ediyorum.',
+      'Kendi kendimin en iyi dostuyum.',
+      'Geçmiş ilişkilerimi bırakıyorum, şimdiye ve geleceğe yer açıyorum.'
+    ],
+    'Alışkanlık Bırakma': [
+      'Her gün eski alışkanlıklarımdan biraz daha özgürleşiyorum.',
+      'Kendim için sağlıklı seçimler yapma gücüne sahibim.',
+      'İsteklerim geçici, kararlılığım kalıcı.',
+      'Kontrol bende, seçim bende.',
+      'Her an yeniden başlayabilirim, bu ana odaklanıyorum.',
+      'Kendime söz veriyorum ve bu sözü tutuyorum.',
+      'Eski beni değil, olmak istediğim beni besliyorum.'
+    ],
+    'Bolluk / Para': [
+      'Bolluk ve fırsatlar hayatıma doğru akıyor.',
+      'Parayla sağlıklı ve rahat bir ilişkim var.',
+      'Emeğimin karşılığını almayı hak ediyorum.',
+      'Kaynaklarımı bilinçli ve bereketli şekilde yönetiyorum.',
+      'Fırsatları görüyorum ve onlara cesaretle yaklaşıyorum.'
+    ],
+    'Sabah Motivasyonu': [
+      'Bugün yeni bir başlangıç, önümde açık bir gün var.',
+      'Enerjik, istekli ve odaklı uyanıyorum.',
+      'Bugün kendim için doğru olanı yapıyorum.',
+      'Zorluklara hazırım, gücüm bende.',
+      'Şükranla başlıyorum, kararlılıkla ilerliyorum.'
+    ]
+  };
+
+  let activeCategory = Object.keys(affirmationCategories)[0];
+
+  function renderCatTabs(){
+    catTabs.innerHTML = '';
+    Object.keys(affirmationCategories).forEach(cat => {
+      const btn = document.createElement('button');
+      btn.className = 'cat-tab' + (cat === activeCategory ? ' active' : '');
+      btn.textContent = cat;
+      btn.addEventListener('click', () => { activeCategory = cat; renderCatTabs(); renderSuggestList(); });
+      catTabs.appendChild(btn);
+    });
+  }
+
+  function renderSuggestList(){
+    suggestList.innerHTML = '';
+    affirmationCategories[activeCategory].forEach(phrase => {
+      const item = document.createElement('button');
+      item.className = 'suggest-item';
+      item.innerHTML = `<p>${phrase}</p><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`;
+      item.addEventListener('click', () => {
+        scriptText.textContent = phrase;
+        scriptBox.hidden = false;
+        if (!recNameInput.value.trim()) recNameInput.value = activeCategory;
+        document.getElementById('halo').scrollIntoView({ behavior:'smooth', block:'center' });
+      });
+      suggestList.appendChild(item);
+    });
+  }
+
+  // --- Kalıcı depolama (IndexedDB): kayıtlar sayfa kapatılıp açılsa da kalır ---
+  const DB_NAME = 'fisilti-db';
+  const STORE = 'recordings';
+  function openDB(){
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE)){
+          req.result.createObjectStore(STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function dbSave(rec){
+    try{
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const getReq = store.get(rec.id);
+        getReq.onsuccess = () => {
+          // Düzenleme (kırpma/yeniden adlandırma) ilk kayıt tarihini değiştirmesin, sırası bozulmasın
+          const createdAt = getReq.result ? getReq.result.createdAt : Date.now();
+          store.put({ id: rec.id, name: rec.name, blob: rec.blob, duration: rec.duration, createdAt });
+        };
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+      });
+    }catch(e){ /* depolama yoksa sessizce geç */ }
+  }
+  async function dbDelete(id){
+    try{
+      const db = await openDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).delete(id);
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+      });
+    }catch(e){}
+  }
+  async function dbLoadAll(){
+    try{
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }catch(e){ return []; }
+  }
+
+  // --- Ayarları hatırlama (ses, boşluk, süre, seçili kayıtlar) ---
+  function loadSettings(){
+    try{ return JSON.parse(localStorage.getItem('fisilti-settings') || '{}'); }
+    catch(e){ return {}; }
+  }
+  function saveSettings(){
+    try{
+      localStorage.setItem('fisilti-settings', JSON.stringify({
+        volume: volumeSlider.value,
+        gap: gapSelect.value,
+        sleepTimer: sleepTimerSelect.value,
+        selectedIds: [...selectedIds]
+      }));
+    }catch(e){}
+  }
+
+  renderCatTabs();
+  renderSuggestList();
+
+  const audioEl = new Audio();
+  audioEl.loop = false;
+  audioEl.volume = parseFloat(volumeSlider.value);
+  let isPlaying = false;
+  let sleepTimeoutId = null;
+  let countdownInterval = null;
+  let gapTimeoutId = null;
+  let fadeInInterval = null;
+  let sleepEndTime = null;
+
+  const stopIconPath = `<rect x="6" y="6" width="12" height="12" rx="2"/>`;
+  const micIconPath = micIcon.innerHTML;
+
+  function fmtTime(sec){
+    sec = Math.max(0, Math.round(sec));
+    const m = Math.floor(sec/60).toString().padStart(2,'0');
+    const s = (sec%60).toString().padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  async function requestMic(){
+    if (!window.isSecureContext){
+      recStatus.textContent = 'Mikrofon için güvenli bağlantı (https) gerekli. Uygulamayı GitHub Pages üzerinden aç.';
+      retryBtn.hidden = true;
+      return null;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      recStatus.textContent = 'Bu tarayıcı mikrofon kaydını desteklemiyor.';
+      retryBtn.hidden = true;
+      return null;
+    }
+    try{
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      retryBtn.hidden = true;
+      return s;
+    }catch(err){
+      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError'){
+        recStatus.textContent = 'Mikrofon izni reddedildi. Tarayıcı adres çubuğundaki site ayarlarından mikrofona izin verip yeniden dene.';
+      } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError'){
+        recStatus.textContent = 'Mikrofon bulunamadı. Cihazında çalışan bir mikrofon olduğundan emin ol.';
+      } else if (err.name === 'NotReadableError'){
+        recStatus.textContent = 'Mikrofona başka bir uygulama erişiyor olabilir. Diğer uygulamaları kapatıp tekrar dene.';
+      } else {
+        recStatus.textContent = 'Mikrofona erişilemedi: ' + err.message;
+      }
+      retryBtn.hidden = false;
+      return null;
+    }
+  }
+
+  retryBtn.addEventListener('click', async () => {
+    recStatus.textContent = 'Mikrofon izni isteniyor…';
+    await requestMic();
+  });
+
+  async function toggleRecord(){
+    if (mediaRecorder && mediaRecorder.state === 'recording'){
+      mediaRecorder.stop();
+      return;
+    }
+    recStatus.textContent = 'Mikrofon izni isteniyor…';
+    stream = await requestMic();
+    if (!stream) return;
+    chunks = [];
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      const url = URL.createObjectURL(blob);
+      const duration = (Date.now() - recStartTime) / 1000;
+      const name = recNameInput.value.trim() || `Telkin ${recordings.length + 1}`;
+      const newRec = { id: crypto.randomUUID(), name, blob, url, duration };
+      recordings.push(newRec);
+      dbSave(newRec);
+      recNameInput.value = '';
+      renderList();
+      stream.getTracks().forEach(t => t.stop());
+      halo.classList.remove('is-live');
+      micBtn.classList.remove('recording');
+      micIcon.innerHTML = micIconPath;
+      recStatus.textContent = 'Kayda başlamak için dokun';
+      recStatus.classList.remove('live');
+      clearInterval(recTimerInterval);
+    };
+
+    mediaRecorder.start();
+    recStartTime = Date.now();
+    halo.classList.add('is-live');
+    micBtn.classList.add('recording');
+    micIcon.innerHTML = stopIconPath;
+    recStatus.classList.add('live');
+    recTimerInterval = setInterval(() => {
+      recStatus.textContent = fmtTime((Date.now() - recStartTime)/1000);
+    }, 250);
+  }
+
+  function renderList(){
+    if (recordings.length === 0){
+      listWrap.innerHTML = '<div class="empty">Henüz kayıt yok. Yukarıdan ilk telkinini kaydet.</div>';
+      loopBtn.disabled = true;
+      loopCurrent.textContent = 'Döngüye almak için bir veya birkaç kayıt seç — sırayla çalıp baştan tekrar eder.';
+      return;
+    }
+    listWrap.innerHTML = '';
+    recordings.forEach(rec => {
+      const isSel = selectedIds.has(rec.id);
+      const order = isSel ? [...selectedIds].indexOf(rec.id) + 1 : null;
+      const isPreviewing = rowPreviewId === rec.id && !sharedAudio.paused;
+      const item = document.createElement('div');
+      item.className = 'rec-item' + (isSel ? ' selected' : '');
+      item.innerHTML = `
+        <button class="rec-play" data-action="preview" data-id="${rec.id}" aria-label="Önizle">
+          ${previewIconInner(isPreviewing)}
+        </button>
+        <div class="rec-info" data-action="select" data-id="${rec.id}">
+          <div class="rec-name">${rec.name}</div>
+          <div class="rec-meta">${fmtTime(rec.duration)}</div>
+        </div>
+        ${isSel ? `<div class="rec-order">${order}</div>` : ''}
+        <div class="rec-check" data-action="select" data-id="${rec.id}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <div class="rec-actions">
+          <button class="icon-btn" data-action="edit" data-id="${rec.id}" aria-label="Düzenle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </button>
+          <button class="icon-btn" data-action="download" data-id="${rec.id}" aria-label="İndir">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          </button>
+          <button class="icon-btn danger" data-action="delete" data-id="${rec.id}" aria-label="Sil">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </button>
+        </div>
+      `;
+      listWrap.appendChild(item);
+    });
+    updateLoopCurrent();
+    loopBtn.disabled = selectedIds.size === 0;
+  }
+
+  function previewIconInner(playing){
+    return playing
+      ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="4" width="4" height="16" rx="1"/><rect x="15" y="4" width="4" height="16" rx="1"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+  }
+  function updateRowIcon(id, playing){
+    const btn = listWrap.querySelector(`[data-action="preview"][data-id="${id}"]`);
+    if (btn) btn.innerHTML = previewIconInner(playing);
+  }
+  function resetAllRowPreviewIcons(){
+    listWrap.querySelectorAll('[data-action="preview"]').forEach(btn => {
+      btn.innerHTML = previewIconInner(false);
+    });
+  }
+
+  function updateLoopCurrent(){
+    if (selectedIds.size === 0){
+      loopCurrent.textContent = 'Döngüye almak için bir veya birkaç kayıt seç — sırayla çalıp baştan tekrar eder.';
+      return;
+    }
+    const names = [...selectedIds].map(id => recordings.find(r => r.id === id)?.name).filter(Boolean);
+    loopCurrent.innerHTML = `Sırayla döngüde: <b>${names.join(' → ')}</b>`;
+  }
+
+  listWrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const rec = recordings.find(r => r.id === id);
+    if (!rec) return;
+    const action = btn.dataset.action;
+
+    if (action === 'select'){
+      if (selectedIds.has(id)) selectedIds.delete(id); else selectedIds.add(id);
+      renderList();
+      saveSettings();
+    } else if (action === 'preview'){
+      toggleRowPreview(id, rec);
+    } else if (action === 'edit'){
+      openEditModal(rec);
+    } else if (action === 'download'){
+      const a = document.createElement('a');
+      a.href = rec.url;
+      const ext = (rec.blob.type && rec.blob.type.includes('wav')) ? '.wav' : '.webm';
+      a.download = rec.name.replace(/[^a-z0-9ığüşöç\-_ ]/gi,'') + ext;
+      a.click();
+    } else if (action === 'delete'){
+      if (rowPreviewId === id){ sharedAudio.pause(); rowPreviewId = null; }
+      if (selectedIds.has(id)){ stopLoop(); selectedIds.delete(id); }
+      URL.revokeObjectURL(rec.url);
+      recordings = recordings.filter(r => r.id !== id);
+      dbDelete(id);
+      renderList();
+      saveSettings();
+    }
+  });
+
+  function toggleRowPreview(id, rec){
+    if (rowPreviewId === id && !sharedAudio.paused){
+      sharedAudio.pause();
+      return;
+    }
+    resetAllRowPreviewIcons();
+    sharedAudio.pause();
+    sharedAudio.loop = false;
+    sharedAudio.src = rec.url;
+    sharedAudio.currentTime = 0;
+    sharedAudio.volume = parseFloat(volumeSlider.value);
+    rowPreviewId = id;
+    sharedAudio.play();
+  }
+
+  sharedAudio.addEventListener('play', () => {
+    if (rowPreviewId) updateRowIcon(rowPreviewId, true);
+    else if (!editOverlay.hidden){ trimPlaying = true; setTrimPreviewIcon(true); }
+  });
+  sharedAudio.addEventListener('pause', () => {
+    if (rowPreviewId) updateRowIcon(rowPreviewId, false);
+    if (trimPlaying){ trimPlaying = false; setTrimPreviewIcon(false); }
+  });
+  sharedAudio.addEventListener('ended', () => {
+    const id = rowPreviewId;
+    rowPreviewId = null;
+    if (id) updateRowIcon(id, false);
+  });
+
+  // ================= Kayıt düzenleme (kırpma + yeniden adlandırma) =================
+
+  function setTrimPreviewIcon(playing){
+    trimPreviewIcon.innerHTML = playing
+      ? '<rect x="5" y="4" width="4" height="16" rx="1"/><rect x="15" y="4" width="4" height="16" rx="1"/>'
+      : '<polygon points="6 4 20 12 6 20 6 4"/>';
+    trimPreviewLabel.textContent = playing ? 'Durdur' : 'Kırpılmışı dinle';
+  }
+
+  function minGapPermille(){
+    // en az 0.3 saniyelik bir seçim kalsın
+    if (!currentEditDuration) return 20;
+    return Math.min(300, Math.max(5, Math.round((0.3/currentEditDuration)*1000)));
+  }
+
+  function updateTrimUI(){
+    const startV = parseInt(trimStartSlider.value, 10);
+    const endV = parseInt(trimEndSlider.value, 10);
+    maskLeft.style.width = (startV/10) + '%';
+    maskRight.style.width = (100 - endV/10) + '%';
+    const startSec = (startV/1000) * currentEditDuration;
+    const endSec = (endV/1000) * currentEditDuration;
+    trimStartLabel.textContent = fmtTime(startSec);
+    trimEndLabel.textContent = fmtTime(endSec);
+    trimDurationLabel.textContent = 'Süre: ' + fmtTime(Math.max(0, endSec - startSec));
+  }
+
+  trimStartSlider.addEventListener('input', () => {
+    let v = parseInt(trimStartSlider.value, 10);
+    const endV = parseInt(trimEndSlider.value, 10);
+    const gap = minGapPermille();
+    if (v > endV - gap) v = Math.max(0, endV - gap);
+    trimStartSlider.value = v;
+    updateTrimUI();
+  });
+  trimEndSlider.addEventListener('input', () => {
+    let v = parseInt(trimEndSlider.value, 10);
+    const startV = parseInt(trimStartSlider.value, 10);
+    const gap = minGapPermille();
+    if (v < startV + gap) v = Math.min(1000, startV + gap);
+    trimEndSlider.value = v;
+    updateTrimUI();
+  });
+  trimResetBtn.addEventListener('click', () => {
+    trimStartSlider.value = 0;
+    trimEndSlider.value = 1000;
+    updateTrimUI();
+  });
+
+  function drawWaveform(canvas, audioBuffer){
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.scale(dpr, dpr);
+    const w = rect.width, h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+    const data = audioBuffer.getChannelData(0);
+    const step = Math.max(1, Math.ceil(data.length / w));
+    const amp = h / 2;
+    ctx.fillStyle = 'rgba(139,133,199,0.6)';
+    for (let i = 0; i < w; i++){
+      let min = 1.0, max = -1.0;
+      const start = i * step;
+      const end = Math.min(data.length, start + step);
+      for (let j = start; j < end; j++){
+        const val = data[j];
+        if (val < min) min = val;
+        if (val > max) max = val;
+      }
+      if (end <= start){ min = 0; max = 0; }
+      const y1 = (1 + min) * amp;
+      const y2 = (1 + max) * amp;
+      ctx.fillRect(i, Math.min(y1, y2), 1, Math.max(1, Math.abs(y2 - y1)));
+    }
+  }
+
+  async function openEditModal(rec){
+    currentEditRec = rec;
+    currentEditBuffer = null;
+    editNameInput.value = rec.name;
+    editStatus.textContent = 'Ses analiz ediliyor…';
+    editSaveBtn.disabled = true;
+    trimPreviewBtn.disabled = false;
+    trimStartSlider.value = 0;
+    trimEndSlider.value = 1000;
+    editOverlay.hidden = false;
+
+    resetAllRowPreviewIcons();
+    sharedAudio.pause();
+    rowPreviewId = null;
+
+    try{
+      const arrayBuf = await rec.blob.arrayBuffer();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      currentEditBuffer = await ctx.decodeAudioData(arrayBuf);
+      ctx.close();
+      currentEditDuration = currentEditBuffer.duration;
+      requestAnimationFrame(() => drawWaveform(waveCanvas, currentEditBuffer));
+      editStatus.textContent = '';
+    }catch(err){
+      currentEditBuffer = null;
+      currentEditDuration = rec.duration || 0;
+      trimPreviewBtn.disabled = true;
+      editStatus.textContent = 'Bu kayıt kırpma için analiz edilemedi — yalnızca ismini değiştirebilirsin.';
+    }
+    updateTrimUI();
+    editSaveBtn.disabled = false;
+  }
+
+  function closeEditModal(){
+    editOverlay.hidden = true;
+    sharedAudio.pause();
+    if (trimTimeUpdateHandler){ sharedAudio.removeEventListener('timeupdate', trimTimeUpdateHandler); trimTimeUpdateHandler = null; }
+    currentEditRec = null;
+    currentEditBuffer = null;
+  }
+  editCloseBtn.addEventListener('click', closeEditModal);
+  editCancelBtn.addEventListener('click', closeEditModal);
+  editOverlay.addEventListener('click', (e) => { if (e.target === editOverlay) closeEditModal(); });
+
+  trimPreviewBtn.addEventListener('click', () => {
+    if (!currentEditRec || !currentEditBuffer) return;
+    if (trimPlaying){
+      sharedAudio.pause();
+      return;
+    }
+    const startSec = (parseInt(trimStartSlider.value, 10)/1000) * currentEditDuration;
+    const endSec = (parseInt(trimEndSlider.value, 10)/1000) * currentEditDuration;
+    sharedAudio.pause();
+    rowPreviewId = null;
+    sharedAudio.loop = false;
+    sharedAudio.src = currentEditRec.url;
+    sharedAudio.currentTime = startSec;
+    sharedAudio.volume = parseFloat(volumeSlider.value);
+    if (trimTimeUpdateHandler) sharedAudio.removeEventListener('timeupdate', trimTimeUpdateHandler);
+    trimTimeUpdateHandler = () => {
+      if (sharedAudio.currentTime >= endSec) sharedAudio.pause();
+    };
+    sharedAudio.addEventListener('timeupdate', trimTimeUpdateHandler);
+    sharedAudio.play();
+  });
+
+  function audioBufferToWavBlob(buffer){
+    const numChannels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const bitDepth = 16;
+    const numFrames = buffer.length;
+    const bytesPerSample = bitDepth / 8;
+    const blockAlign = numChannels * bytesPerSample;
+    const dataSize = numFrames * blockAlign;
+    const arrBuf = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(arrBuf);
+    function writeString(offset, str){ for (let i=0;i<str.length;i++) view.setUint8(offset+i, str.charCodeAt(i)); }
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(8, 'WAVE');
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * blockAlign, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitDepth, true);
+    writeString(36, 'data');
+    view.setUint32(40, dataSize, true);
+    const channels = [];
+    for (let ch = 0; ch < numChannels; ch++) channels.push(buffer.getChannelData(ch));
+    let offset = 44;
+    for (let i = 0; i < numFrames; i++){
+      for (let ch = 0; ch < numChannels; ch++){
+        let sample = Math.max(-1, Math.min(1, channels[ch][i]));
+        sample = sample < 0 ? sample * 0x8000 : sample * 0x7FFF;
+        view.setInt16(offset, sample, true);
+        offset += 2;
+      }
+    }
+    return new Blob([arrBuf], { type: 'audio/wav' });
+  }
+
+  editSaveBtn.addEventListener('click', async () => {
+    if (!currentEditRec) return;
+    const rec = currentEditRec;
+    const newName = editNameInput.value.trim() || rec.name;
+    const startV = parseInt(trimStartSlider.value, 10);
+    const endV = parseInt(trimEndSlider.value, 10);
+    const isFullRange = !currentEditBuffer || (startV <= 2 && endV >= 998);
+
+    editSaveBtn.disabled = true;
+    editStatus.textContent = isFullRange ? 'Kaydediliyor…' : 'Kırpılıyor ve kaydediliyor…';
+
+    try{
+      if (!isFullRange){
+        const startSec = (startV/1000) * currentEditDuration;
+        const endSec = (endV/1000) * currentEditDuration;
+        const sampleRate = currentEditBuffer.sampleRate;
+        const startSample = Math.floor(startSec * sampleRate);
+        const endSample = Math.min(currentEditBuffer.length, Math.floor(endSec * sampleRate));
+        const frameCount = Math.max(1, endSample - startSample);
+        const numChannels = currentEditBuffer.numberOfChannels;
+
+        const tmpCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const trimmedBuffer = tmpCtx.createBuffer(numChannels, frameCount, sampleRate);
+        for (let ch = 0; ch < numChannels; ch++){
+          const src = currentEditBuffer.getChannelData(ch).subarray(startSample, startSample + frameCount);
+          if (trimmedBuffer.copyToChannel) trimmedBuffer.copyToChannel(src, ch);
+          else trimmedBuffer.getChannelData(ch).set(src);
+        }
+        tmpCtx.close();
+
+        const wavBlob = audioBufferToWavBlob(trimmedBuffer);
+        const newUrl = URL.createObjectURL(wavBlob);
+        const newDuration = frameCount / sampleRate;
+        const wasPlayingInLoop = isPlaying && playlist.some(p => p.id === rec.id);
+
+        URL.revokeObjectURL(rec.url);
+        rec.blob = wavBlob;
+        rec.url = newUrl;
+        rec.duration = newDuration;
+        rec.name = newName;
+        await dbSave(rec);
+
+        if (wasPlayingInLoop) stopLoop();
+      } else {
+        rec.name = newName;
+        await dbSave(rec);
+      }
+
+      renderList();
+      saveSettings();
+      closeEditModal();
+    }catch(err){
+      editStatus.textContent = 'Kaydedilemedi: ' + err.message;
+      editSaveBtn.disabled = false;
+    }
+  });
+
+  function fadeVolumeTo(target, ms){
+    clearInterval(fadeInInterval);
+    const steps = 20;
+    const start = audioEl.volume;
+    let i = 0;
+    fadeInInterval = setInterval(() => {
+      i++;
+      audioEl.volume = Math.max(0, Math.min(1, start + (target - start) * (i/steps)));
+      if (i >= steps) clearInterval(fadeInInterval);
+    }, ms/steps);
+  }
+
+  function currentAppliedVolume(){
+    // respects the master slider, reduced by the global sleep fade-out near the end
+    let v = parseFloat(volumeSlider.value);
+    if (sleepEndTime){
+      const remaining = sleepEndTime - Date.now();
+      if (remaining <= 8000 && remaining > 0) v = v * (remaining/8000);
+      if (remaining <= 0) v = 0;
+    }
+    return Math.max(0, v);
+  }
+
+  function playPlaylistTrack(){
+    if (!isPlaying || playlist.length === 0) return;
+    const rec = playlist[playlistIndex % playlist.length];
+    const gapSec = parseFloat(gapSelect.value);
+    audioEl.loop = (playlist.length === 1 && gapSec === 0);
+    audioEl.src = rec.url;
+    audioEl.currentTime = 0;
+    audioEl.volume = 0;
+    audioEl.play();
+    fadeVolumeTo(currentAppliedVolume(), 400);
+    if ('mediaSession' in navigator){
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: rec.name,
+        artist: 'Fısıltı',
+        album: 'Uyku Telkini'
+      });
+      navigator.mediaSession.playbackState = 'playing';
+    }
+  }
+
+  async function acquireWakeLock(){
+    if (!('wakeLock' in navigator)){
+      wakeBadge.classList.remove('on');
+      wakeBadgeText.textContent = 'Bu tarayıcı ekran açık tutmayı desteklemiyor';
+      return;
+    }
+    try{
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeBadge.classList.add('on');
+      wakeBadgeText.textContent = 'Ekran açık tutuluyor, döngü kesintisiz';
+      wakeLock.addEventListener('release', () => {
+        wakeBadge.classList.remove('on');
+        if (isPlaying) wakeBadgeText.textContent = 'Ekran kilitlendi — sesin kesilip kesilmeyeceği cihaza bağlı';
+      });
+    }catch(err){
+      wakeBadge.classList.remove('on');
+      wakeBadgeText.textContent = 'Ekran açık tutulamadı';
+    }
+  }
+
+  function releaseWakeLock(){
+    if (wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null; }
+    wakeBadge.classList.remove('on');
+    wakeBadgeText.textContent = 'Ekran açıkken kesintisiz çalar';
+  }
+
+  document.addEventListener('visibilitychange', async () => {
+    if (isPlaying && document.visibilityState === 'visible' && !wakeLock){
+      await acquireWakeLock();
+    }
+  });
+
+  if ('mediaSession' in navigator){
+    navigator.mediaSession.setActionHandler('play', () => { if (!isPlaying) startLoop(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (isPlaying) stopLoop(); });
+    navigator.mediaSession.setActionHandler('nexttrack', () => {
+      if (!isPlaying) return;
+      playlistIndex = (playlistIndex + 1) % playlist.length;
+      clearTimeout(gapTimeoutId);
+      playPlaylistTrack();
+    });
+  }
+
+  audioEl.addEventListener('ended', () => {
+    if (!isPlaying) return;
+    playlistIndex = (playlistIndex + 1) % playlist.length;
+    const gapSec = parseFloat(gapSelect.value);
+    clearTimeout(gapTimeoutId);
+    if (gapSec > 0){
+      gapTimeoutId = setTimeout(playPlaylistTrack, gapSec * 1000);
+    } else {
+      playPlaylistTrack();
+    }
+  });
+
+  function startLoop(){
+    playlist = [...selectedIds].map(id => recordings.find(r => r.id === id)).filter(Boolean);
+    if (playlist.length === 0) return;
+    playlistIndex = 0;
+    isPlaying = true;
+    loopBtn.classList.add('playing');
+    loopBtnText.textContent = 'Döngüyü durdur';
+    playPlaylistTrack();
+    acquireWakeLock();
+    saveSettings();
+
+    const minutes = parseInt(sleepTimerSelect.value, 10);
+    clearTimeout(sleepTimeoutId);
+    clearInterval(countdownInterval);
+    if (minutes > 0){
+      sleepEndTime = Date.now() + minutes * 60 * 1000;
+      countdownInterval = setInterval(() => {
+        const remaining = Math.max(0, sleepEndTime - Date.now());
+        timerLeftEl.textContent = `Kalan süre: ${fmtTime(remaining/1000)}`;
+        if (remaining <= 8000 && remaining > 0 && !fadeInInterval){
+          audioEl.volume = currentAppliedVolume();
+        }
+      }, 1000);
+      sleepTimeoutId = setTimeout(stopLoop, minutes * 60 * 1000);
+    } else {
+      sleepEndTime = null;
+      timerLeftEl.textContent = 'Sınırsız döngü çalıyor';
+    }
+  }
+
+  function stopLoop(){
+    audioEl.pause();
+    audioEl.currentTime = 0;
+    audioEl.loop = false;
+    isPlaying = false;
+    loopBtn.classList.remove('playing');
+    loopBtnText.textContent = 'Döngüyü başlat';
+    clearTimeout(sleepTimeoutId);
+    clearInterval(countdownInterval);
+    clearTimeout(gapTimeoutId);
+    clearInterval(fadeInInterval);
+    sleepEndTime = null;
+    timerLeftEl.textContent = '';
+    releaseWakeLock();
+    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+  }
+
+  loopBtn.addEventListener('click', () => {
+    if (isPlaying) stopLoop(); else startLoop();
+  });
+
+  volumeSlider.addEventListener('input', () => {
+    if (isPlaying && !fadeInInterval) audioEl.volume = currentAppliedVolume();
+    saveSettings();
+  });
+  gapSelect.addEventListener('change', saveSettings);
+  sleepTimerSelect.addEventListener('change', saveSettings);
+
+  micBtn.addEventListener('click', toggleRecord);
+
+  // İlk açılışta, uygulamayla birlikte gelen hazır kaydı (varsa) bir kereliğine ekle.
+  // Bayrak yalnızca BAŞARIYLA eklendikten sonra konur — dosya henüz yayında değilse
+  // veya ağ sorunu olursa bir sonraki açılışta tekrar dener, kalıcı olarak vazgeçmez.
+  async function seedDefaultRecording(){
+    if (localStorage.getItem('fisilti-seeded')) return;
+    try{
+      const resp = await fetch('seed-boks.webm', { cache: 'no-store' });
+      if (!resp.ok) return; // dosya henüz ulaşılamıyor, bayrak konmadı — tekrar denenecek
+      const blob = await resp.blob();
+      let duration = 0;
+      try{
+        const arrayBuf = await blob.arrayBuffer();
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = await ctx.decodeAudioData(arrayBuf);
+        duration = buf.duration;
+        ctx.close();
+      }catch(e){ /* süre hesaplanamazsa 0 kalır, oynatmayı etkilemez */ }
+      await dbSave({ id: 'seed-boks', name: 'Boks', blob, duration });
+      localStorage.setItem('fisilti-seeded', '1'); // yalnızca başarıyla eklendikten SONRA işaretle
+    }catch(e){ /* dosya yoksa veya ağ yoksa sessizce geç, bayrak konmadığı için tekrar denenecek */ }
+  }
+
+  (async function init(){
+    const settings = loadSettings();
+    if (settings.volume) volumeSlider.value = settings.volume;
+    if (settings.gap) gapSelect.value = settings.gap;
+    if (settings.sleepTimer) sleepTimerSelect.value = settings.sleepTimer;
+    audioEl.volume = parseFloat(volumeSlider.value);
+
+    await seedDefaultRecording();
+    const rows = await dbLoadAll();
+    rows.sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
+    recordings = rows.map(r => ({ id: r.id, name: r.name, blob: r.blob, url: URL.createObjectURL(r.blob), duration: r.duration }));
+
+    if (Array.isArray(settings.selectedIds)){
+      settings.selectedIds.forEach(id => { if (recordings.some(r => r.id === id)) selectedIds.add(id); });
+    }
+    renderList();
+  })();
+
+  if ('serviceWorker' in navigator && window.isSecureContext){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
