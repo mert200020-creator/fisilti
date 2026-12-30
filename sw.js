@@ -1,15 +1,20 @@
-const CACHE_NAME = 'fisilti-v1';
+const CACHE_NAME = 'fisilti-v2';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './seed-boks.webm'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) =>
+      // addAll hepsi-ya-da-hiçbiri çalışır; büyük sesli dosya tek başına başarısız olursa
+      // diğer dosyaların önbelleğe alınmasını engellemesin diye tek tek deniyoruz.
+      Promise.allSettled(APP_SHELL.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
 });
